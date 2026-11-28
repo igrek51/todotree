@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:todotree/node_model/tree_node.dart';
 import 'package:todotree/services/clipboard_manager.dart';
@@ -336,6 +336,7 @@ class EditorController {
     editorState.numericKeyboard = !editorState.numericKeyboard;
     editorState.notify();
     Future.delayed(const Duration(milliseconds: 100), () {
+      if (!context.mounted) return;
       FocusScope.of(context).requestFocus(editorState.textEditFocus);
       editorState.notify();
     });

@@ -1,5 +1,5 @@
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:todotree/node_model/remote_node.dart';
 
 import 'package:todotree/app/app_lifecycle.dart';
@@ -147,7 +147,6 @@ class BrowserController {
   }
 
   void reorderNodes(int oldIndex, int newIndex) {
-    if (newIndex > oldIndex) newIndex--;
     final newList = treeTraverser.currentParent.children.toList();
     if (newIndex >= newList.length) newIndex = newList.length - 1;
     if (newIndex == oldIndex) return;

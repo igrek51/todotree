@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:todotree/settings/settings_provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -121,7 +121,7 @@ class TreeListItemWidgetState extends State<TreeListItemWidget> with TickerProvi
               margin: EdgeInsets.only(top: (1 - _offsetAnimation.value) * animationTopOffset),
               decoration: BoxDecoration(
                 color: animatingHighlight
-                    ? const Color.fromARGB(199, 53, 156, 240).withOpacity(1 - _highlightAnimation.value)
+                    ? const Color.fromARGB(199, 53, 156, 240).withValues(alpha: 1 - _highlightAnimation.value)
                     : Colors.transparent,
                 border: Border.symmetric(
                   horizontal: BorderSide(

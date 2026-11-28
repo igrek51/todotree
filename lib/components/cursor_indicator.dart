@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 import 'package:todotree/node_model/tree_node.dart';
@@ -340,7 +340,7 @@ class CursorIndicatorState extends State<CursorIndicator> with TickerProviderSta
                 height: cursrorDiameter,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color.fromARGB(255, 241, 165, 77).withOpacity(0.7 * (1 - animController.value)),
+                  color: Color.fromARGB(255, 241, 165, 77).withValues(alpha: 0.7 * (1 - animController.value)),
                 ),
               ),
             )

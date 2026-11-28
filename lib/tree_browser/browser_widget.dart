@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:todotree/settings/settings_provider.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -67,7 +67,7 @@ class TreeListView extends StatelessWidget {
     final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
 
     Widget listview = ReorderableListView.builder(
-      onReorder: (int oldIndex, int newIndex) {
+      onReorderItem: (int oldIndex, int newIndex) {
         browserController.reorderNodes(oldIndex, newIndex);
       },
       buildDefaultDragHandles: false,

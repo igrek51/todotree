@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:todotree/app/factory.dart';
 
 import 'package:todotree/database/backup_manager.dart';
@@ -113,30 +113,23 @@ class TreeStorage {
   }
 
   Future<void> importDatabaseUi(AppFactory app) async {
-    FilePickerResult? fpickResult = await FilePicker.pickFiles(
+    final picked = await FilePicker.pickFile(
       dialogTitle: 'Import database file',
-      allowMultiple: false,
       type: FileType.custom,
       allowedExtensions: ['yaml', 'yml'],
     );
-    if (fpickResult == null) {
+    if (picked == null) {
       return logger.info('file picker canceled');
     }
-    final path = fpickResult.files.single.path;
+    final path = picked.path;
     if (path == null) {
-      if (kIsWeb) {
-        final bytes = fpickResult.files.single.bytes;
-        if (bytes != null) {
-          final content = String.fromCharCodes(bytes);
-          await app.treeTraverser.loadFromString(content);
-          app.browserController.renderAll();
-          InfoService.info('Tree loaded from uploaded file');
-          return;
-        }
-      }
-      return logger.warning('no file path or bytes available');
+      final content = utf8.decode(await picked.readAsBytes());
+      await app.treeTraverser.loadFromString(content);
+      app.browserController.renderAll();
+      InfoService.info('Tree loaded from uploaded file');
+      return;
     }
-    File file = File(path);
+    final file = File(path);
     await app.treeTraverser.loadFromFile(file);
     app.browserController.renderAll();
     InfoService.info('Tree loaded from ${file.absolute.path}');

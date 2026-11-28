@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HighlightIndicator extends StatefulWidget {
   HighlightIndicator({super.key});
@@ -38,7 +38,7 @@ class HighlightIndicatorState extends State<HighlightIndicator> with TickerProvi
                 width: _size.width,
                 height: _size.height,
                 decoration: BoxDecoration(
-                  color: const Color.fromARGB(199, 53, 156, 240).withOpacity(1 - _animController.value),
+                  color: const Color.fromARGB(199, 53, 156, 240).withValues(alpha: 1 - _animController.value),
                 ),
               );
             },

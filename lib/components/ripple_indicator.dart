@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class RippleIndicator extends StatefulWidget {
   RippleIndicator({super.key});
@@ -58,7 +58,7 @@ class RippleIndicatorState extends State<RippleIndicator> with TickerProviderSta
       height: radius,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.blue.withOpacity((1 - _rippleController.value) * 0.7),
+        color: Colors.blue.withValues(alpha: (1 - _rippleController.value) * 0.7),
       ),
     );
   }

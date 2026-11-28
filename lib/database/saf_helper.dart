@@ -17,11 +17,15 @@ class SafHelper {
 
   Future<String?> grantFolderAccess() async {
     if (isIOS) {
-      String? selectedDirectory = await FilePicker.getDirectoryPath();
-      if (selectedDirectory != null) {
-        return 'file://$selectedDirectory/';
+      final selectedDirectory = await FilePicker.pickDirectory();
+      if (selectedDirectory == null) {
+        return null;
       }
-      return null;
+      var uri = selectedDirectory.toString();
+      if (!uri.endsWith('/')) {
+        uri = '$uri/';
+      }
+      return uri;
     } else if (isAndroid) {
       final uri = await openDocumentTree();
       return uri?.toString();
