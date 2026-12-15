@@ -30,23 +30,23 @@ class TreeTraverser {
   }
 
   Future<void> load() async {
-    reset();
     final value = await treeStorage.readDbTree();
+    reset();
     rootNode = value;
     currentParent = value;
   }
 
   Future<void> loadFromFile(File file) async {
-    reset();
     final value = await treeStorage.readDbTree(file: file);
+    reset();
     rootNode = value;
     currentParent = value;
     unsavedChanges = true;
   }
 
   Future<void> loadFromString(String content) async {
-    reset();
     final value = YamlTreeDeserializer().deserializeTree(content);
+    reset();
     rootNode = value;
     currentParent = value;
     unsavedChanges = true;

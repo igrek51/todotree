@@ -27,7 +27,7 @@ class TreeStorage {
   LocalStorage localStorage = LocalStorage.instance;
 
   Future<TreeNode> readDbTree({File? file}) async {
-    final String content = await readDbString();
+    final String content = file == null ? await readDbString() : await _readDbString(file);
     if (content.isEmpty) {
       InfoService.info('No database file, initializing with a default tree.');
       return createDefaultRootNode();
