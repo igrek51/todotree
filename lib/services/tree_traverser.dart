@@ -7,16 +7,30 @@ import 'package:todotree/database/tree_storage.dart';
 import 'package:todotree/database/yaml_tree_deserializer.dart';
 import 'package:todotree/util/logger.dart';
 
+const Duration _itemEditLocalBackupMinInterval = Duration(seconds: 10);
+
 class TreeTraverser {
   TreeStorage treeStorage;
 
   TreeNode rootNode = cRootNode;
   TreeNode currentParent = cRootNode;
-  bool unsavedChanges = false;
+  bool _unsavedChanges = false;
+  bool get unsavedChanges => _unsavedChanges;
+  set unsavedChanges(bool value) {
+    if (value) {
+      _editRevision++;
+    }
+    _unsavedChanges = value;
+  }
+  bool unsavedExternalBackups = false;
   bool discardingChanges = false;
   TreeNode? focusNode;
   Set<int> selectedIndexes = {};
   Map<TreeNode, TreeNode> target2link = {}; // history of opened links
+
+  Future<void> _saveQueue = Future.value();
+  int _saveRequestId = 0;
+  int _editRevision = 0;
 
   TreeTraverser(this.treeStorage);
 
@@ -24,6 +38,8 @@ class TreeTraverser {
     rootNode = cRootNode;
     currentParent = rootNode;
     unsavedChanges = false;
+    _editRevision++;
+    unsavedExternalBackups = false;
     focusNode = null;
     selectedIndexes.clear();
     target2link.clear();
@@ -52,13 +68,31 @@ class TreeTraverser {
     unsavedChanges = true;
   }
 
-  Future<void> save() async {
-    await treeStorage.writeDbTree(rootNode);
-    unsavedChanges = false;
+  Future<void> save() => _save(includeExternalBackups: true, localBackupMinInterval: null);
+
+  Future<void> saveOnItemEdit() => _save(
+        includeExternalBackups: false,
+        localBackupMinInterval: _itemEditLocalBackupMinInterval,
+      );
+
+  Future<void> _save({required bool includeExternalBackups, Duration? localBackupMinInterval}) async {
+    final requestId = ++_saveRequestId;
+    final revision = _editRevision;
+    final result = _saveQueue.then((_) => treeStorage.writeDbTree(
+          rootNode,
+          includeExternalBackups: includeExternalBackups,
+          localBackupMinInterval: localBackupMinInterval,
+        ));
+    _saveQueue = result.then<void>((_) {}, onError: (Object _) {});
+    await result;
+    if (requestId == _saveRequestId && revision == _editRevision) {
+      unsavedChanges = false;
+      unsavedExternalBackups = !includeExternalBackups;
+    }
   }
 
   Future<void> saveIfChanged() async {
-    if (!unsavedChanges) {
+    if (!unsavedChanges && !unsavedExternalBackups) {
       logger.debug('No changes to save');
       return;
     }

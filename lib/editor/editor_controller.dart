@@ -6,6 +6,8 @@ import 'package:todotree/node_model/tree_node.dart';
 import 'package:todotree/services/clipboard_manager.dart';
 import 'package:todotree/services/info_service.dart';
 import 'package:todotree/services/remote_service.dart';
+import 'package:todotree/settings/settings_provider.dart';
+import 'package:todotree/util/errors.dart';
 import 'package:todotree/util/numbers.dart';
 import 'package:todotree/components/confirmation_dialog.dart';
 import 'package:todotree/editor/editor_state.dart';
@@ -22,8 +24,10 @@ class EditorController {
   ClipboardManager clipboardManager;
   TreeTraverser treeTraverser;
   RemoteService remoteService;
+  SettingsProvider settingsProvider;
 
-  EditorController(this.homeState, this.editorState, this.treeTraverser, this.clipboardManager, this.remoteService);
+  EditorController(this.homeState, this.editorState, this.treeTraverser, this.clipboardManager,
+      this.remoteService, this.settingsProvider);
 
   void addNodeAt(int position) {
     position = position.clampMax(treeTraverser.currentParent.size);
@@ -53,25 +57,40 @@ class EditorController {
   }
 
   void saveNode() {
+    bool changed = false;
     if (editorState.editedNode != null) {
-      saveEditedNode();
+      changed = saveEditedNode();
     } else if (editorState.newItemPosition != null) {
-      saveNewNode();
+      changed = saveNewNode();
     }
-    treeTraverser.unsavedChanges = true;
-    remoteService.checkUnsavedRemoteChanges();
+    if (changed) {
+      _onItemEditConfirmed();
+    }
   }
 
-  void saveEditedNode() {
-    final newName = editorState.editTextController.text.trim();
-    if (editorState.editedNode == null) return;
-    if (newName.isEmpty) {
-      browserController.removeOneNode(editorState.editedNode!);
-      cancelEdit();
-      return InfoService.info('Blank node has been deleted.');
+  void _onItemEditConfirmed() {
+    treeTraverser.unsavedChanges = true;
+    remoteService.checkUnsavedRemoteChanges();
+    if (settingsProvider.saveOnEveryItemEdit) {
+      safeExecute(() async {
+        await treeTraverser.saveOnItemEdit();
+      });
     }
-    editorState.editedNode?.name = newName;
-    treeTraverser.focusNode = editorState.editedNode;
+  }
+
+  bool saveEditedNode() {
+    final node = editorState.editedNode;
+    if (node == null) return false;
+    final newName = editorState.editTextController.text.trim();
+    if (newName.isEmpty) {
+      browserController.removeOneNode(node, persistUndo: true);
+      cancelEdit();
+      InfoService.info('Blank node has been deleted.');
+      return true;
+    }
+    final changed = node.name != newName;
+    node.name = newName;
+    treeTraverser.focusNode = node;
     browserController.renderItems();
     homeState.pageView = HomePageView.treeBrowser;
     homeState.notify();
@@ -79,13 +98,15 @@ class EditorController {
     editorState.notify();
     browserController.restoreScrollOffset();
     InfoService.info('Saved: $newName', truncate: true);
+    return changed;
   }
 
-  void saveNewNode() {
+  bool saveNewNode() {
     final newName = editorState.editTextController.text.trim();
     if (newName.isEmpty) {
       cancelEdit();
-      return InfoService.info('Blank node has been dropped.');
+      InfoService.info('Blank node has been dropped.');
+      return false;
     }
     final newNode = TreeNode.textNode(newName);
     treeTraverser.addChildToCurrent(newNode, position: editorState.newItemPosition);
@@ -96,6 +117,7 @@ class EditorController {
     editorState.notify();
     browserController.restoreScrollOffset();
     InfoService.info('Added: $newName', truncate: true);
+    return true;
   }
 
   void saveAndAddNext() {
@@ -108,10 +130,13 @@ class EditorController {
     }
 
     int nextPosition = 0;
+    bool changed = false;
     if (editorState.editedNode != null) {
-      editorState.editedNode?.name = newName;
-      treeTraverser.focusNode = editorState.editedNode;
-      nextPosition = (treeTraverser.getChildIndex(editorState.editedNode!) ?? 0) + 1;
+      final node = editorState.editedNode!;
+      changed = node.name != newName;
+      node.name = newName;
+      treeTraverser.focusNode = node;
+      nextPosition = (treeTraverser.getChildIndex(node) ?? 0) + 1;
       InfoService.info('Saved: $newName', truncate: true);
     } else if (editorState.newItemPosition != null) {
       final newNode = TreeNode.textNode(newName);
@@ -119,6 +144,7 @@ class EditorController {
       nextPosition = (editorState.newItemPosition ?? 0) + 1;
       browserController.renderAll();
       InfoService.info('Added: $newName', truncate: true);
+      changed = true;
     }
 
     editorState.newItemPosition = nextPosition;
@@ -126,7 +152,9 @@ class EditorController {
     editorState.editTextController.clear();
     editorState.textEditFocus.requestFocus();
     editorState.notify();
-    remoteService.checkUnsavedRemoteChanges();
+    if (changed) {
+      _onItemEditConfirmed();
+    }
   }
 
   void saveAndEnter() {
@@ -139,16 +167,20 @@ class EditorController {
     }
 
     TreeNode? newParent;
+    bool changed = false;
     if (editorState.editedNode != null) {
-      editorState.editedNode?.name = newName;
-      treeTraverser.focusNode = editorState.editedNode;
-      newParent = editorState.editedNode;
+      final node = editorState.editedNode!;
+      changed = node.name != newName;
+      node.name = newName;
+      treeTraverser.focusNode = node;
+      newParent = node;
       InfoService.info('Saved: $newName', truncate: true);
     } else if (editorState.newItemPosition != null) {
       final newNode = TreeNode.textNode(newName);
       treeTraverser.addChildToCurrent(newNode, position: editorState.newItemPosition);
       newParent = newNode;
       InfoService.info('Added: $newName', truncate: true);
+      changed = true;
     }
 
     if (newParent != null) {
@@ -160,7 +192,9 @@ class EditorController {
     editorState.editTextController.clear();
     editorState.textEditFocus.requestFocus();
     editorState.notify();
-    remoteService.checkUnsavedRemoteChanges();
+    if (changed) {
+      _onItemEditConfirmed();
+    }
   }
 
   void cancelEdit() {

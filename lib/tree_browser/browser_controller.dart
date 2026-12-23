@@ -179,7 +179,7 @@ class BrowserController {
     renderItems();
   }
 
-  void removeOneNode(TreeNode node) {
+  void removeOneNode(TreeNode node, {bool persistUndo = false}) {
     final originalPosition = treeTraverser.getChildIndex(node) ?? 0;
     final removedHeight = itemHeights[originalPosition] ?? 0;
     final parent = treeTraverser.currentParent;
@@ -195,6 +195,12 @@ class BrowserController {
     undoCallback() {
       nodeTrash.restore(this);
       renderItems();
+      if (persistUndo && settingsProvider.saveOnEveryItemEdit) {
+        treeTraverser.unsavedChanges = true;
+        safeExecute(() async {
+          await treeTraverser.saveOnItemEdit();
+        });
+      }
     }
     undoOperation = undoCallback;
     renderItems();

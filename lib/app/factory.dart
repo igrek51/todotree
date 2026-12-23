@@ -58,7 +58,8 @@ class AppFactory {
     appLifecycle = AppLifecycle(treeStorage, treeTraverser);
     browserController = BrowserController(
         homeState, browserState, treeTraverser, clipboardManager, appLifecycle, settingsProvider, remoteService);
-    editorController = EditorController(homeState, editorState, treeTraverser, clipboardManager, remoteService);
+    editorController = EditorController(
+        homeState, editorState, treeTraverser, clipboardManager, remoteService, settingsProvider);
     editorController.browserController = browserController;
     browserController.editorController = editorController;
     homeController = HomeController(homeState, treeTraverser, browserController, editorController);

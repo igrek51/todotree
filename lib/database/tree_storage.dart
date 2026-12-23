@@ -25,6 +25,8 @@ class TreeStorage {
 
   SafHelper safHelper = SafHelper();
   LocalStorage localStorage = LocalStorage.instance;
+  Future<void> _externalBackupQueue = Future.value();
+  DateTime? _lastLocalBackupAt;
 
   Future<TreeNode> readDbTree({File? file}) async {
     final String content = file == null ? await readDbString() : await _readDbString(file);
@@ -36,7 +38,11 @@ class TreeStorage {
     return node;
   }
 
-  Future<void> writeDbTree(TreeNode root) async {
+  Future<void> writeDbTree(
+    TreeNode root, {
+    bool includeExternalBackups = true,
+    Duration? localBackupMinInterval,
+  }) async {
     logger.debug('saving local database...');
     final String content = YamlTreeSerializer().serializeTree(root);
     await writeDbString(content);
@@ -44,13 +50,32 @@ class TreeStorage {
     
     // Skip backups on web
     if (!localStorage.isWeb) {
-      await backupManager.saveLocalBackup(await _localDbFile);
-      saveExternalBackups(settingsProvider.externalBackupLocation, await _localDbFile, content).catchError((e) {
-        if (e != null) {
-          InfoService.error(e, 'Failed to save external backup');
-        }
-      });
+      final dbFile = await _localDbFile;
+      if (_shouldSaveLocalBackup(localBackupMinInterval)) {
+        await backupManager.saveLocalBackup(dbFile);
+        _lastLocalBackupAt = DateTime.now();
+      }
+      if (includeExternalBackups) {
+        _queueExternalBackups(settingsProvider.externalBackupLocation, dbFile, content);
+      }
     }
+  }
+
+  bool _shouldSaveLocalBackup(Duration? minInterval) {
+    if (minInterval == null) return true;
+    final lastBackupAt = _lastLocalBackupAt;
+    if (lastBackupAt == null) return true;
+    return DateTime.now().difference(lastBackupAt) >= minInterval;
+  }
+
+  void _queueExternalBackups(String locationString, File dbFile, String content) {
+    _externalBackupQueue = _externalBackupQueue.then((_) async {
+      try {
+        await saveExternalBackups(locationString, dbFile, content);
+      } catch (e) {
+        InfoService.error(e, 'Failed to save external backup');
+      }
+    });
   }
 
   Future<void> saveExternalBackups(String locationString, File dbFile, String content) async {

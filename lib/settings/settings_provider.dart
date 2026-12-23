@@ -68,6 +68,13 @@ class SettingsProvider {
     sharedPreferences?.setBool('showSaveAndGoInside', value);
   }
 
+  bool get saveOnEveryItemEdit {
+    return sharedPreferences?.getBool('saveOnEveryItemEdit') ?? false;
+  }
+  set saveOnEveryItemEdit(bool value) {
+    sharedPreferences?.setBool('saveOnEveryItemEdit', value);
+  }
+
   bool get showAddNodeButton {
     return sharedPreferences?.getBool('showAddNodeButton') ?? false;
   }

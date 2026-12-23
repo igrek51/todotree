@@ -21,6 +21,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool largeFont = false;
   bool cursorNavigator = false;
   bool showSaveAndGoInside = false;
+  bool saveOnEveryItemEdit = false;
   bool showAddNodeButton = false;
   bool showAltNodeButton = false;
   bool slidableMoreAction = false;
@@ -38,6 +39,7 @@ class _SettingsPageState extends State<SettingsPage> {
       largeFont = settingsProvider.largeFont;
       cursorNavigator = settingsProvider.cursorNavigator;
       showSaveAndGoInside = settingsProvider.showSaveAndGoInside;
+      saveOnEveryItemEdit = settingsProvider.saveOnEveryItemEdit;
       showAddNodeButton = settingsProvider.showAddNodeButton;
       showAltNodeButton = settingsProvider.showAltNodeButton;
       slidableMoreAction = settingsProvider.slidableMoreAction;
@@ -130,6 +132,18 @@ class _SettingsPageState extends State<SettingsPage> {
                 settingsProvider.showSaveAndGoInside = value;
                 setState(() {
                   showSaveAndGoInside = value;
+                });
+              },
+            ),
+            SettingsTile.switchTile(
+              leading: Icon(Icons.save_outlined),
+              title: Text('Save on every edit'),
+              description: Text('Save the database after each confirmed edit of a single item, e.g. Save & Next'),
+              initialValue: saveOnEveryItemEdit,
+              onToggle: (value) {
+                settingsProvider.saveOnEveryItemEdit = value;
+                setState(() {
+                  saveOnEveryItemEdit = value;
                 });
               },
             ),
