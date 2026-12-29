@@ -156,20 +156,16 @@ class BrowserController {
       final otherSelectedPositions = sortedPositions.where((index) => index != oldIndex).toList();
       final nodesToMove = sortedPositions.map((index) => newList[index]).toList();
       final newListReordered = newList.where((node) => !nodesToMove.contains(node)).toList();
-      var insertIndex = (newIndex - otherSelectedPositions.where((index) => index < newIndex).length).clampMin(0);
+      var insertIndex = (newIndex - otherSelectedPositions.where((index) => index < newIndex).length)
+          .clamp(0, newListReordered.length);
       newListReordered.insertAll(insertIndex, nodesToMove);
       treeTraverser.currentParent.children = newListReordered;
       treeTraverser.cancelSelection();
       InfoService.info('Multiple nodes reordered: ${sortedPositions.length}');
       logger.debug('Reordered multiple nodes: $sortedPositions -> $newIndex');
     } else {
-      if (newIndex < oldIndex) {
-        final node = newList.removeAt(oldIndex);
-        newList.insert(newIndex, node);
-      } else {
-        final node = newList.removeAt(oldIndex);
-        newList.insert(newIndex, node);
-      }
+      final node = newList.removeAt(oldIndex);
+      newList.insert(newIndex, node);
       treeTraverser.currentParent.children = newList;
       logger.debug('Reordered nodes: $oldIndex -> $newIndex');
     }

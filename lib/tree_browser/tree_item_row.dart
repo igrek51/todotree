@@ -9,6 +9,7 @@ import 'package:todotree/services/tree_traverser.dart';
 import 'package:todotree/node_model/tree_node.dart';
 import 'package:todotree/components/ripple_indicator.dart';
 import 'package:todotree/components/rounded_badge.dart';
+import 'package:todotree/components/variable_height_reorderable_list.dart';
 import 'package:todotree/tree_browser/browser_controller.dart';
 import 'package:todotree/tree_browser/browser_state.dart';
 
@@ -72,7 +73,7 @@ class TreeItemRow extends StatelessWidget {
         ),
       );
       if (isItemSelected) {
-        sizedBoxChild = ReorderableDragStartListener(
+        sizedBoxChild = VariableHeightReorderableDragStartListener(
           index: position,
           child: sizedBoxChild,
         );
@@ -82,7 +83,7 @@ class TreeItemRow extends StatelessWidget {
         child: sizedBoxChild,
       );
     } else {
-      return ReorderableDragStartListener(
+      return VariableHeightReorderableDragStartListener(
         index: position,
         child: GestureDetector(
           onLongPress: () {

@@ -6,6 +6,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:todotree/components/cursor_indicator.dart';
 import 'package:todotree/components/explosion_indicator.dart';
 import 'package:todotree/components/ripple_indicator.dart';
+import 'package:todotree/components/variable_height_reorderable_list.dart';
 import 'package:todotree/home/home_controller.dart';
 import 'package:todotree/tree_browser/browser_controller.dart';
 import 'package:todotree/tree_browser/browser_state.dart';
@@ -66,11 +67,10 @@ class TreeListView extends StatelessWidget {
     final browserController = Provider.of<BrowserController>(context, listen: false);
     final settingsProvider = Provider.of<SettingsProvider>(context, listen: false);
 
-    Widget listview = ReorderableListView.builder(
+    Widget listview = VariableHeightReorderableList.builder(
       onReorderItem: (int oldIndex, int newIndex) {
         browserController.reorderNodes(oldIndex, newIndex);
       },
-      buildDefaultDragHandles: false,
       scrollController: browserState.scrollController,
       proxyDecorator: (Widget child, int index, Animation<double> animation) {
         return Material(
@@ -80,22 +80,19 @@ class TreeListView extends StatelessWidget {
         );
       },
       physics: AlwaysScrollableScrollPhysics(),
-      itemCount: browserState.items.length + 1,
+      itemCount: browserState.items.length,
       itemBuilder: (BuildContext context, int index) {
-        if (index < browserState.items.length) {
-          final item = browserState.items[index];
-          return TreeListItemWidget(
-            key: Key(identityHashCode(item).toString()),
-            position: index,
-            treeItem: item,
-            rippleIndicatorKey: rippleIndicatorKey,
-          );
-        } else {
-          return PlusItemWidget(
-            key: const Key('plus'),
-          );
-        }
+        final item = browserState.items[index];
+        return TreeListItemWidget(
+          key: ObjectKey(item),
+          position: index,
+          treeItem: item,
+          rippleIndicatorKey: rippleIndicatorKey,
+        );
       },
+      footer: PlusItemWidget(
+        key: const Key('plus'),
+      ),
     );
 
     if (settingsProvider.slidableActions) {
