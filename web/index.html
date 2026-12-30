@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,15 +18,16 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <meta name="description" content="A simple and elegant task management app for organizing your todos">
-  <meta name="theme-color" content="#0175C2">
+  <meta name="theme-color" content="#1564C0">
 
-  <!-- iOS meta tags & icons for Web App installation -->
+  <!-- iOS / PWA meta tags & icons for Web App installation -->
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TodoTree">
-  
+
   <!-- Apple touch icons for different sizes -->
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
   <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
@@ -41,21 +42,55 @@
   <link rel="manifest" href="manifest.json">
 
   <title>ToDo Tree</title>
-
-
-  <!-- This script adds the flutter initialization JS code -->
-  <script src="flutter.js" defer></script>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100vh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #303030;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      position: fixed;
+      inset: 0;
+    }
+    flutter-view {
+      width: 100%;
+      height: 100%;
+    }
+    /* Suppress iOS 26/27 standalone PWA scroll-edge blur at the top edge:
+       WebKit hides the blur when a fixed, full-width, opaque box taller than
+       10px covers the top-center hit-test point. Keep hidden outside iOS
+       standalone mode so browsers and Android are unaffected. */
+    .ios-status-bar-bg {
+      display: none;
+    }
+    @supports (-webkit-touch-callout: none) {
+      @media (display-mode: standalone) {
+        .ios-status-bar-bg {
+          display: block;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          width: 100%;
+          height: max(11px, env(safe-area-inset-top, 0px));
+          background-color: #1564C0;
+          pointer-events: none;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
+          z-index: 1000;
+        }
+      }
+    }
+  </style>
 </head>
 <body>
-  <script>
-    {{flutter_js}}
-    {{flutter_build_config}}
-
-    _flutter.loader.load({
-      config: {
-        renderer: "canvaskit"
-      }
-    });
-  </script>
+  <div class="ios-status-bar-bg" aria-hidden="true"></div>
+  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

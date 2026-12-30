@@ -57,6 +57,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final treeStorage = Provider.of<TreeStorage>(context, listen: false);
     final cursorState = Provider.of<CursorState>(context, listen: false);
     final settingsList = SettingsList(
+      darkTheme: const SettingsThemeData(
+        settingsListBackground: Color(0xFF303030),
+      ),
       sections: [
         SettingsSection(
           title: Text('Common'),
@@ -241,8 +244,11 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         title: Text('Settings'),
       ),
-      body: Center(
-        child: settingsList,
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: settingsList,
+        ),
       ),
     );
   }

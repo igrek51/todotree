@@ -22,25 +22,29 @@ class HomeWidget extends StatelessWidget {
       bodyContent = EditorWidget();
     }
 
+    const bodyBackgroundColor = Color(0xFF303030);
+    final statusBarColor = Theme.of(context).colorScheme.primary;
+
     final scaffold = Scaffold(
-      body: LayoutBuilder(builder: (context, constraints) {
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          mainAxisSize: MainAxisSize.max,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            TitleBar(),
-            Expanded(
-              child: Container(
-                color: const Color(0xFF303030),
+      backgroundColor: bodyBackgroundColor,
+      body: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        mainAxisSize: MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TitleBar(),
+          Expanded(
+            child: ColoredBox(
+              color: bodyBackgroundColor,
+              child: SafeArea(
+                top: false,
                 child: bodyContent,
               ),
             ),
-          ],
-        );
-      }),
+          ),
+        ],
+      ),
     );
-    final statusBarColor = Theme.of(context).colorScheme.inversePrimary;
 
     return PopScope(
       canPop: false,
@@ -50,17 +54,15 @@ class HomeWidget extends StatelessWidget {
         }
         await aHomeController.goBackOrExit();
       },
-      child: AnnotatedRegion(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: statusBarColor,
           statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: bodyBackgroundColor,
+          systemNavigationBarIconBrightness: Brightness.light,
         ),
-        child: Container(
-          color: statusBarColor,
-          child: SafeArea(
-            child: scaffold,
-          ),
-        ),
+        child: scaffold,
       ),
     );
   }
