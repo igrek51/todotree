@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Fraction of the neighbor item's half-height added to the dragged item's
 /// half-height (`h_drag / 2 + (h_neighbor / 2) * kReorderNeighborHalfFactor`).
-const double kReorderNeighborHalfFactor = 0.8;
+const double kReorderNeighborHalfFactor = 0.6;
 
 /// Caps the threshold slack relative to `dragExtent` so that swapping a small
 /// item over a much taller item always retains positive hysteresis (`>= 10%` of
@@ -33,8 +33,8 @@ class ReorderItemLayout {
 /// geometric center (`proxyCenter`) against each mounted item's current
 /// visual target geometry.
 ///
-/// With [neighborHalfFactor] = `0.8`, crossing a neighbor B requires dragging
-/// item A by `h_A / 2 + (h_B / 2) * 0.8` in either direction (with the slack
+/// With [neighborHalfFactor] = `0.6`, crossing a neighbor B requires dragging
+/// item A by `h_A / 2 + (h_B / 2) * 0.6` in either direction (with the slack
 /// capped at `0.45 * h_A` when B is much taller than A so hysteresis stays
 /// strictly positive and oscillation remains impossible).
 int computeVariableHeightInsertIndex({
