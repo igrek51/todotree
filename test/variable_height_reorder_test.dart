@@ -81,14 +81,14 @@ List<ReorderItemLayout> _simulateVisualLayouts({
 
 void main() {
   group('computeVariableHeightInsertIndex', () {
-    test('swaps upward monotonically at exact h_B/2 + h_A/2 thresholds with zero oscillation', () {
+    test('swaps upward monotonically at exact h_A/2 + h_B/2 * 0.8 thresholds with zero oscillation', () {
       const heights = <double>[48, 48, 240, 48];
       const int dragIndex = 2;
       int currentInsert = dragIndex;
 
       // Initial center of item 2 is 96 + 120 = 216.
-      // Crossing item 1 (mid 72) requires dy = 144 (proxyCenter < 72).
-      // Crossing item 0 (mid 24) requires dy = 192 (proxyCenter < 24).
+      // Item 1: [48, 96] (mid 72, slack 4.8) -> threshold 76.8 (dy = 139.2 = 120 + 24 * 0.8).
+      // Item 0: [0, 48] (mid 24, slack 4.8) -> threshold 28.8 (dy = 187.2).
       for (double proxyCenter = 216; proxyCenter >= -50; proxyCenter -= 1) {
         final mounted = _simulateVisualLayouts(
           heights: heights,
@@ -99,12 +99,13 @@ void main() {
           dragIndex: dragIndex,
           currentInsertIndex: currentInsert,
           proxyCenter: proxyCenter,
+          dragExtent: heights[dragIndex],
           mountedItems: mounted,
         );
         expect(next, lessThanOrEqualTo(currentInsert), reason: 'Must not flip back at proxyCenter=$proxyCenter');
-        if (proxyCenter < 24) {
+        if (proxyCenter < 28.8) {
           expect(next, 0);
-        } else if (proxyCenter < 72) {
+        } else if (proxyCenter < 76.8) {
           expect(next, 1);
         } else {
           expect(next, 2);
@@ -113,29 +114,31 @@ void main() {
       }
     });
 
-    test('maintains hysteresis of width h_B after tall item swaps above small item', () {
-      // A: [0, 48] (mid 24), B: [48, 288] (h=240, mid 168)
+    test('maintains hysteresis after tall item swaps above small item', () {
+      // A: [0, 48] (mid 24, slack 4.8), B: [48, 288] (h=240, mid 168)
       const heights = <double>[48, 240];
       const int dragIndex = 1;
 
-      // Before swap: crossing 24 moves B to index 0
-      int insert = computeVariableHeightInsertIndex(
+      // Before swap: crossing 28.8 (dy = 139.2) moves B to index 0
+      final int insert = computeVariableHeightInsertIndex(
         dragIndex: dragIndex,
         currentInsertIndex: 1,
-        proxyCenter: 23,
+        proxyCenter: 28,
+        dragExtent: 240,
         mountedItems: _simulateVisualLayouts(heights: heights, dragIndex: dragIndex, insertIndex: 1),
       );
       expect(insert, 0);
 
-      // After swap, A is visually at [240, 288] (mid 264).
-      // Moving back down anywhere up to 264 keeps B at index 0.
+      // After swap, A is visually at [240, 288] (mid 264, downward threshold 259.2).
+      // Moving back down anywhere up to 259.2 keeps B at index 0.
       final shiftedLayouts = _simulateVisualLayouts(heights: heights, dragIndex: dragIndex, insertIndex: 0);
-      for (final double center in <double>[25, 120, 200, 264]) {
+      for (final double center in <double>[29, 120, 200, 259]) {
         expect(
           computeVariableHeightInsertIndex(
             dragIndex: dragIndex,
             currentInsertIndex: 0,
             proxyCenter: center,
+            dragExtent: 240,
             mountedItems: shiftedLayouts,
           ),
           0,
@@ -143,20 +146,51 @@ void main() {
         );
       }
 
-      // Crossing A's new visual center (264) swaps B back to index 1.
+      // Crossing A's shifted downward threshold (259.2) swaps B back to index 1.
       expect(
         computeVariableHeightInsertIndex(
           dragIndex: dragIndex,
           currentInsertIndex: 0,
-          proxyCenter: 265,
+          proxyCenter: 260,
+          dragExtent: 240,
           mountedItems: shiftedLayouts,
         ),
         1,
       );
     });
 
-    test('swaps downward symmetrically at h_B/2 + h_C/2 and handles brisk jumps', () {
-      // B: [0, 240] (mid 120), C: [240, 288] (mid 264), D: [288, 336] (mid 312)
+    test('never oscillates when dragging a small item slowly over a much taller item', () {
+      // Small item (48px) dragged over a very tall item (400px, > 8x taller).
+      const heights = <double>[400, 48];
+      const int dragIndex = 1;
+      int currentInsert = 1;
+      int transitions = 0;
+
+      for (double proxyCenter = 424; proxyCenter >= 0; proxyCenter -= 1) {
+        final mounted = _simulateVisualLayouts(
+          heights: heights,
+          dragIndex: dragIndex,
+          insertIndex: currentInsert,
+        );
+        final int next = computeVariableHeightInsertIndex(
+          dragIndex: dragIndex,
+          currentInsertIndex: currentInsert,
+          proxyCenter: proxyCenter,
+          dragExtent: heights[dragIndex],
+          mountedItems: mounted,
+        );
+        expect(next, lessThanOrEqualTo(currentInsert), reason: 'Oscillation at proxyCenter=$proxyCenter');
+        if (next != currentInsert) {
+          transitions++;
+          currentInsert = next;
+        }
+      }
+      expect(transitions, 1);
+      expect(currentInsert, 0);
+    });
+
+    test('swaps downward symmetrically at h_A/2 + h_B/2 * 0.8 and handles brisk jumps', () {
+      // Dragged: [0, 240] (mid 120), C: [240, 288] (mid 264, slack 4.8 -> 259.2), D: [288, 336] (mid 312 -> 307.2)
       const mounted = <ReorderItemLayout>[
         ReorderItemLayout(index: 1, start: 240, extent: 48),
         ReorderItemLayout(index: 2, start: 288, extent: 48),
@@ -166,7 +200,8 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 0,
           currentInsertIndex: 0,
-          proxyCenter: 260, // dy = 140 < 144
+          proxyCenter: 258, // dy = 138 < 139.2
+          dragExtent: 240,
           mountedItems: mounted,
         ),
         0,
@@ -175,7 +210,8 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 0,
           currentInsertIndex: 0,
-          proxyCenter: 268, // dy = 148 > 144
+          proxyCenter: 261, // dy = 141 > 139.2 (and < 144)
+          dragExtent: 240,
           mountedItems: mounted,
         ),
         2,
@@ -185,6 +221,7 @@ void main() {
           dragIndex: 0,
           currentInsertIndex: 0,
           proxyCenter: 320, // brisk jump past both C and D
+          dragExtent: 240,
           mountedItems: mounted,
         ),
         3,
@@ -193,7 +230,7 @@ void main() {
 
     test('canonicalizes dragIndex + 1 back to dragIndex when returning from below', () {
       // B (dragIndex 0, h=240) moved past C (index 1, h=48), so currentInsertIndex = 2.
-      // C is visually shifted to [0, 48] (mid 24).
+      // C is visually shifted to [0, 48] (mid 24, threshold 28.8).
       const mounted = <ReorderItemLayout>[
         ReorderItemLayout(index: 1, start: 0, extent: 48),
         ReorderItemLayout(index: 2, start: 288, extent: 48),
@@ -203,16 +240,17 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 0,
           currentInsertIndex: 2,
-          proxyCenter: 20,
+          proxyCenter: 25,
+          dragExtent: 240,
           mountedItems: mounted,
         ),
         0,
       );
     });
 
-    test('supports reversed lists with center-to-center thresholds', () {
-      // Reversed vertical: index 0 is at bottom [352, 400] (mid 376),
-      // index 1 is [304, 352] (mid 328), dragIndex 2 is [64, 304] (mid 184).
+    test('supports reversed lists with loosened thresholds', () {
+      // Reversed vertical: index 0 is at bottom [352, 400] (mid 376, threshold 371.2),
+      // index 1 is [304, 352] (mid 328, threshold 323.2), dragIndex 2 is [64, 304] (mid 184).
       const mounted = <ReorderItemLayout>[
         ReorderItemLayout(index: 0, start: 352, extent: 48),
         ReorderItemLayout(index: 1, start: 304, extent: 48),
@@ -222,7 +260,8 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 2,
           currentInsertIndex: 2,
-          proxyCenter: 320,
+          proxyCenter: 322,
+          dragExtent: 240,
           mountedItems: mounted,
           reverse: true,
         ),
@@ -232,7 +271,8 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 2,
           currentInsertIndex: 2,
-          proxyCenter: 330,
+          proxyCenter: 325,
+          dragExtent: 240,
           mountedItems: mounted,
           reverse: true,
         ),
@@ -242,7 +282,8 @@ void main() {
         computeVariableHeightInsertIndex(
           dragIndex: 2,
           currentInsertIndex: 2,
-          proxyCenter: 380,
+          proxyCenter: 373,
+          dragExtent: 240,
           mountedItems: mounted,
           reverse: true,
         ),
@@ -252,7 +293,7 @@ void main() {
   });
 
   group('VariableHeightReorderableList widget', () {
-    testWidgets('requires dragging by h_B/2 + h_A/2 upward and h_B/2 + h_C/2 downward',
+    testWidgets('requires dragging by h_drag/2 + h_neighbor/2 * 0.8 upward and downward',
         (WidgetTester tester) async {
       final items = <(String id, double height)>[
         ('A', 48.0),
@@ -265,42 +306,42 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Upward threshold = 240/2 + 48/2 = 144px.
-      // Drag up 130px (< 144px): must NOT swap A and B.
+      // Upward threshold = 240/2 + (48/2) * 0.8 = 139.2px.
+      // Drag up 135px (< 139.2px): must NOT swap A and B.
       var bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       var gesture = await tester.startGesture(bHandle);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, -130));
+      await gesture.moveBy(const Offset(0, -135));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
       expect(items.map((e) => e.$1).toList(), ['A', 'B', 'C']);
 
-      // Drag up 150px (> 144px): MUST swap B above A.
+      // Drag up 141px (> 139.2px, and < 144px): MUST swap B above A.
       bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       gesture = await tester.startGesture(bHandle);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, -150));
+      await gesture.moveBy(const Offset(0, -141));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
       expect(items.map((e) => e.$1).toList(), ['B', 'A', 'C']);
 
-      // Drag B down by 130px (< 144px): must NOT swap B below A.
+      // Drag B down by 135px (< 139.2px): must NOT swap B below A.
       bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       gesture = await tester.startGesture(bHandle);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, 130));
+      await gesture.moveBy(const Offset(0, 135));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
       expect(items.map((e) => e.$1).toList(), ['B', 'A', 'C']);
 
-      // Drag B down by 150px (> 144px): MUST swap B below A.
+      // Drag B down by 141px (> 139.2px, and < 144px): MUST swap B below A.
       bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       gesture = await tester.startGesture(bHandle);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, 150));
+      await gesture.moveBy(const Offset(0, 141));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
@@ -337,7 +378,7 @@ void main() {
       expect(items.map((e) => e.$1).toList(), ['B', 'A']);
     });
 
-    testWidgets('equal-height items swap after dragging a full row height (h_A/2 + h_B/2)',
+    testWidgets('equal-height items swap after dragging h_A/2 + h_B/2 * 0.8 (43.2px for 48px rows)',
         (WidgetTester tester) async {
       final items = <(String id, double height)>[
         ('A', 48.0),
@@ -349,7 +390,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Drag up 40px (< 48px): stays [A, B]
+      // Drag up 40px (< 43.2px): stays [A, B]
       var bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       var gesture = await tester.startGesture(bHandle);
       await tester.pump();
@@ -359,11 +400,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(items.map((e) => e.$1).toList(), ['A', 'B']);
 
-      // Drag up 52px (> 48px): swaps to [B, A]
+      // Drag up 45px (> 43.2px, and < 48px): swaps to [B, A]
       bHandle = tester.getCenter(find.byKey(const Key('handle-B')));
       gesture = await tester.startGesture(bHandle);
       await tester.pump();
-      await gesture.moveBy(const Offset(0, -52));
+      await gesture.moveBy(const Offset(0, -45));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();

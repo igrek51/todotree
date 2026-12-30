@@ -5,6 +5,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Fraction of the neighbor item's half-height added to the dragged item's
+/// half-height (`h_drag / 2 + (h_neighbor / 2) * kReorderNeighborHalfFactor`).
+const double kReorderNeighborHalfFactor = 0.8;
+
+/// Caps the threshold slack relative to `dragExtent` so that swapping a small
+/// item over a much taller item always retains positive hysteresis (`>= 10%` of
+/// `dragExtent`) and never oscillates.
+const double _kMaxSlackToDragExtentRatio = 0.45;
+
 /// Snapshot of a list item's current visual (target) geometry along the scroll axis.
 class ReorderItemLayout {
   const ReorderItemLayout({
@@ -22,17 +31,19 @@ class ReorderItemLayout {
 
 /// Computes the target insertion index by comparing the dragged item's
 /// geometric center (`proxyCenter`) against each mounted item's current
-/// visual target center (`item.middle`).
+/// visual target geometry.
 ///
-/// For any two adjacent items A and B, crossing A's center requires dragging B
-/// by `h_B / 2 + h_A / 2` in either direction. Once A shifts past the gap by
-/// `h_B`, its visual center moves by `h_B`, creating a natural hysteresis band
-/// of width `h_B` that prevents oscillation.
+/// With [neighborHalfFactor] = `0.8`, crossing a neighbor B requires dragging
+/// item A by `h_A / 2 + (h_B / 2) * 0.8` in either direction (with the slack
+/// capped at `0.45 * h_A` when B is much taller than A so hysteresis stays
+/// strictly positive and oscillation remains impossible).
 int computeVariableHeightInsertIndex({
   required int dragIndex,
   required int currentInsertIndex,
   required double proxyCenter,
+  required double dragExtent,
   required List<ReorderItemLayout> mountedItems,
+  double neighborHalfFactor = kReorderNeighborHalfFactor,
   bool reverse = false,
 }) {
   final List<ReorderItemLayout> others = mountedItems
@@ -44,13 +55,18 @@ int computeVariableHeightInsertIndex({
     return currentInsertIndex;
   }
 
+  final double slackRatio = ((1.0 - neighborHalfFactor) / 2.0).clamp(0.0, 0.5);
+  final double maxSlack = dragExtent * _kMaxSlackToDragExtentRatio;
   int newIndex = currentInsertIndex;
 
   for (final ReorderItemLayout item in others) {
     if (item.index >= currentInsertIndex) {
       break;
     }
-    final bool crossedBefore = reverse ? proxyCenter > item.middle : proxyCenter < item.middle;
+    final double slack = math.min(item.extent * slackRatio, maxSlack);
+    final bool crossedBefore = reverse
+        ? proxyCenter > item.middle - slack
+        : proxyCenter < item.middle + slack;
     if (crossedBefore) {
       newIndex = item.index;
       break;
@@ -62,7 +78,10 @@ int computeVariableHeightInsertIndex({
       if (item.index < currentInsertIndex) {
         continue;
       }
-      final bool crossedAfter = reverse ? proxyCenter < item.middle : proxyCenter > item.middle;
+      final double slack = math.min(item.extent * slackRatio, maxSlack);
+      final bool crossedAfter = reverse
+          ? proxyCenter < item.middle + slack
+          : proxyCenter > item.middle - slack;
       if (crossedAfter) {
         newIndex = item.index + 1;
       }
@@ -586,6 +605,7 @@ class SliverVariableHeightReorderableListState extends State<SliverVariableHeigh
       dragIndex: _dragIndex!,
       currentInsertIndex: _insertIndex!,
       proxyCenter: proxyCenter,
+      dragExtent: gapExtent,
       mountedItems: mountedItems,
       reverse: _reverse,
     );
